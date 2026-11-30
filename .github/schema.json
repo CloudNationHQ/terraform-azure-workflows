@@ -19,6 +19,9 @@
     },
     "terraform-azure-syn": {
       "properties": "azurerm_private_endpoint.private_service_connection.private_connection_resource_alias"
+    },
+    "terraform-azuread-ds": {
+      "resources": "azuread_service_principal"
     }
   },
   "global": {
