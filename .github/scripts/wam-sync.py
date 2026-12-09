@@ -11,11 +11,13 @@ import urllib.parse
 import urllib.request
 
 OWNER = "CloudNationHQ"
-SOURCE = "wam-support"
+SOURCE = "cn-storm-troopers"
+SOURCE_PATH = "standards/wam/CLAUDE.md"
 PATH = "CLAUDE.md"
 BRANCH = "wam/sync-claude-md"
 BOT = "wam-claude-sync-cn-bot[bot]"
-MARKER = b"<!-- Managed by wam-claude-sync-cn-bot; edit CloudNationHQ/wam-support/CLAUDE.md instead. -->\n\n"
+MARKER = b"<!-- Managed by wam-claude-sync-cn-bot; edit CloudNationHQ/cn-storm-troopers/standards/wam/CLAUDE.md instead. -->\n\n"
+LEGACY_MARKER = b"<!-- Managed by wam-claude-sync-cn-bot; edit CloudNationHQ/wam-support/CLAUDE.md instead. -->\n\n"
 API = "https://api.github.com"
 
 
@@ -66,13 +68,19 @@ def repo_path(repo):
     return f"/repos/{OWNER}/{repo}"
 
 
-def file_at(repo, commit):
+def file_at(repo, commit, path=PATH):
     tree = root_tree(repo, commit)
-    entry = next((e for e in tree if e["path"] == PATH), None)
-    if entry is None:
-        return None, None
+    parts = path.split("/")
+    for index, part in enumerate(parts):
+        entry = next((e for e in tree if e["path"] == part), None)
+        if entry is None:
+            return None, None
+        if index < len(parts) - 1:
+            if entry["type"] != "tree":
+                raise SyncError(f"{part} in {path} is not a directory")
+            tree = get_tree(repo, entry["sha"])
     if entry["type"] != "blob" or entry["mode"] != "100644":
-        raise SyncError("CLAUDE.md is not a regular non-executable file")
+        raise SyncError(f"{path} is not a regular non-executable file")
     blob = api("GET", f"{repo_path(repo)}/git/blobs/{entry['sha']}")
     if blob.get("encoding") != "base64":
         raise SyncError("Unexpected Git blob encoding")
@@ -85,9 +93,13 @@ def file_at(repo, commit):
 
 def root_tree(repo, commit):
     root = api("GET", f"{repo_path(repo)}/git/commits/{commit}")["tree"]["sha"]
-    tree = api("GET", f"{repo_path(repo)}/git/trees/{root}")
+    return get_tree(repo, root)
+
+
+def get_tree(repo, sha):
+    tree = api("GET", f"{repo_path(repo)}/git/trees/{sha}")
     if tree.get("truncated"):
-        raise SyncError("Root tree is truncated; cannot safely inspect repository")
+        raise SyncError("Tree is truncated; cannot safely inspect repository")
     return tree["tree"]
 
 
@@ -155,7 +167,7 @@ def sync(repo, desired, source, source_sha, dry_run):
     base_file_sha, current = file_at(repo, base)
     if current == desired or current == source:
         return "Already in sync"
-    if current is not None and not current.startswith(MARKER):
+    if current is not None and not current.startswith((MARKER, LEGACY_MARKER)):
         raise SyncError("Existing CLAUDE.md is not managed by the sync App; manual review required")
 
     prs = open_prs(repo)
@@ -171,7 +183,7 @@ def sync(repo, desired, source, source_sha, dry_run):
         if pr["head"]["sha"] != head:
             raise SyncError("Sync branch changed while being inspected; retry")
         branch_file_sha, branch_content = file_at(repo, head)
-        if branch_content is None or not branch_content.startswith(MARKER):
+        if branch_content is None or not branch_content.startswith((MARKER, LEGACY_MARKER)):
             raise SyncError("Existing sync branch has an unmanaged CLAUDE.md")
         if branch_content == desired:
             return f"PR #{pr['number']} already up to date"
@@ -198,7 +210,7 @@ def sync(repo, desired, source, source_sha, dry_run):
             return f"Updated PR #{pr['number']}"
         body = (
             f"Syncs `{PATH}` from [{OWNER}/{SOURCE}@{source_sha[:7]}]"
-            f"(https://github.com/{OWNER}/{SOURCE}/blob/{source_sha}/{PATH}).\n\n"
+            f"(https://github.com/{OWNER}/{SOURCE}/blob/{source_sha}/{SOURCE_PATH}).\n\n"
             f"Make changes in `{SOURCE}` rather than editing this copy."
         )
         created = api("POST", f"{repo_path(repo)}/pulls", {
@@ -232,7 +244,7 @@ def main():
         repos = discover_modules(include_all=repos[0] == "@wam")
     source_info = api("GET", repo_path(SOURCE))
     source_sha = default_commit(SOURCE, source_info)
-    _, source = file_at(SOURCE, source_sha)
+    _, source = file_at(SOURCE, source_sha, SOURCE_PATH)
     if source is None or not source:
         raise SyncError("Source CLAUDE.md is missing or empty")
     desired = MARKER + source
