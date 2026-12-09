@@ -171,14 +171,15 @@ class SyncTests(unittest.TestCase):
     def test_discovers_all_wam_patterns_without_source_or_archived_repos(self):
         names = [
             REPO, "terraform-azure-workflows", "terraform-azuread-example",
-            "terraform-databricks-example", "wam-internal", "wam-support", "unrelated",
+            "terraform-databricks-example", "wam-internal", "wam-support",
+            "cn-storm-troopers", "unrelated",
         ]
         self.pages.return_value = iter(
             [dict(INFO, name=name) for name in names]
             + [dict(INFO, name="terraform-azure-old", archived=True)]
             + [dict(INFO, name="terraform-azure-fork", fork=True)]
         )
-        self.assertEqual(sync.discover_modules(include_all=True), sorted(names[:5]))
+        self.assertEqual(sync.discover_modules(include_all=True), sorted(names[:6]))
         self.commit.assert_not_called()
 
 
