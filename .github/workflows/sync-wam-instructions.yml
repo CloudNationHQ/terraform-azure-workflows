@@ -1,0 +1,52 @@
+name: Sync WAM instructions
+
+on:
+  workflow_dispatch:
+    inputs:
+      repositories:
+        description: Comma-separated module repositories, or @modules for all eligible Azure modules
+        required: true
+        default: terraform-azure-sa
+        type: string
+      dry_run:
+        description: Report changes without opening or updating pull requests
+        required: true
+        default: true
+        type: boolean
+  # Enable only after the pilot and a full @modules dry run.
+  # schedule:
+  #   - cron: '0 6 * * 1-5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-wam-instructions
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout workflow repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Create App token
+        id: app
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          client-id: ${{ vars.WAM_SYNC_APP_CLIENT_ID }}
+          private-key: ${{ secrets.WAM_SYNC_APP_PRIVATE_KEY }}
+          owner: CloudNationHQ
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Sync instructions
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TARGET_REPOSITORIES: ${{ github.event_name == 'schedule' && '@modules' || inputs.repositories }}
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
+        run: python3 .github/scripts/wam-sync.py
