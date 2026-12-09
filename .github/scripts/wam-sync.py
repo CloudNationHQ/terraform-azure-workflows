@@ -123,26 +123,31 @@ def validate_owned_pr(repo, pr, base_branch):
 
 
 def is_allowed(repo):
-    return bool(re.fullmatch(r"terraform-azure-[a-zA-Z0-9._-]+", repo)) and repo != "terraform-azure-workflows"
+    return repo == "wam-internal" or bool(
+        re.fullmatch(r"terraform-(?:azure|azuread|databricks)-[a-zA-Z0-9._-]+", repo)
+    )
 
 
-def discover_modules():
+def discover_modules(include_all=False):
     repos = []
     for info in pages(f"/orgs/{OWNER}/repos?type=all"):
         repo = info["name"]
         if not is_allowed(repo) or info["archived"] or info["fork"]:
             continue
-        commit = default_commit(repo, info)
-        if any(entry["path"] == "main.tf" and entry["type"] == "blob" for entry in root_tree(repo, commit)):
+        if include_all:
             repos.append(repo)
+        elif repo.startswith("terraform-azure-") and repo != "terraform-azure-workflows":
+            commit = default_commit(repo, info)
+            if any(entry["path"] == "main.tf" and entry["type"] == "blob" for entry in root_tree(repo, commit)):
+                repos.append(repo)
     if not repos:
-        raise SyncError("No matching modules found; check the App's repository access")
+        raise SyncError("No matching repositories found; check the App's repository access")
     return sorted(repos)
 
 
 def sync(repo, desired, source, source_sha, dry_run):
     if not is_allowed(repo):
-        raise SyncError("Target is outside the approved terraform-azure module scope")
+        raise SyncError("Target is outside the approved WAM repository scope")
     info = api("GET", repo_path(repo))
     if info["archived"] or info["fork"]:
         raise SyncError("Target is archived or a fork")
@@ -221,10 +226,10 @@ def main():
         raise SyncError("Specify at least one target repository")
     if len(set(repos)) != len(repos):
         raise SyncError("Target repositories must not contain duplicates")
-    if "@modules" in repos:
+    if "@modules" in repos or "@wam" in repos:
         if len(repos) != 1:
-            raise SyncError("@modules cannot be combined with explicit targets")
-        repos = discover_modules()
+            raise SyncError("@modules and @wam cannot be combined with other targets")
+        repos = discover_modules(include_all=repos[0] == "@wam")
     source_info = api("GET", repo_path(SOURCE))
     source_sha = default_commit(SOURCE, source_info)
     _, source = file_at(SOURCE, source_sha)

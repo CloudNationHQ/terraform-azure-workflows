@@ -124,7 +124,7 @@ class SyncTests(unittest.TestCase):
 
     def test_rejects_disallowed_target(self):
         with self.assertRaisesRegex(sync.SyncError, "outside"):
-            sync.sync("terraform-azuread-foo", DESIRED, SOURCE, "a" * 40, False)
+            sync.sync("unrelated-repository", DESIRED, SOURCE, "a" * 40, False)
         self.api.assert_not_called()
 
     def test_discovers_only_unarchived_azure_modules(self):
@@ -139,6 +139,19 @@ class SyncTests(unittest.TestCase):
             [{"path": "main.tf", "type": "blob"}] if repo == REPO else []
         )):
             self.assertEqual(sync.discover_modules(), [REPO])
+
+    def test_discovers_all_wam_patterns_without_source_or_archived_repos(self):
+        names = [
+            REPO, "terraform-azure-workflows", "terraform-azuread-example",
+            "terraform-databricks-example", "wam-internal", "wam-support", "unrelated",
+        ]
+        self.pages.return_value = iter(
+            [dict(INFO, name=name) for name in names]
+            + [dict(INFO, name="terraform-azure-old", archived=True)]
+            + [dict(INFO, name="terraform-azure-fork", fork=True)]
+        )
+        self.assertEqual(sync.discover_modules(include_all=True), sorted(names[:5]))
+        self.commit.assert_not_called()
 
 
 if __name__ == "__main__":

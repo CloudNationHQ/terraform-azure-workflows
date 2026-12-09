@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       repositories:
-        description: Comma-separated module repositories, or @modules for all eligible Azure modules
+        description: Comma-separated repositories, @wam for all WAM repositories, or @modules for Azure modules
         required: true
         default: terraform-azure-sa
         type: string
@@ -13,7 +13,7 @@ on:
         required: true
         default: true
         type: boolean
-  # Enable only after the pilot and a full @modules dry run.
+  # Enable only after the pilot and a full @wam dry run.
   # schedule:
   #   - cron: '0 6 * * 1-5'
 
@@ -47,6 +47,6 @@ jobs:
       - name: Sync instructions
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          TARGET_REPOSITORIES: ${{ github.event_name == 'schedule' && '@modules' || inputs.repositories }}
+          TARGET_REPOSITORIES: ${{ github.event_name == 'schedule' && '@wam' || inputs.repositories }}
           DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
         run: python3 .github/scripts/wam-sync.py
