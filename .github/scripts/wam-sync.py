@@ -135,7 +135,7 @@ def validate_owned_pr(repo, pr, base_branch):
 
 
 def is_allowed(repo):
-    return repo == "wam-internal" or bool(
+    return repo in {"wam-internal", "wam-support"} or bool(
         re.fullmatch(r"terraform-(?:azure|azuread|databricks)-[a-zA-Z0-9._-]+", repo)
     )
 
