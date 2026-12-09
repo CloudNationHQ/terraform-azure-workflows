@@ -11,11 +11,13 @@ import urllib.parse
 import urllib.request
 
 OWNER = "CloudNationHQ"
-SOURCE = "wam-support"
+SOURCE = "cn-storm-troopers"
+SOURCE_PATH = "standards/wam/CLAUDE.md"
 PATH = "CLAUDE.md"
 BRANCH = "wam/sync-claude-md"
 BOT = "wam-claude-sync-cn-bot[bot]"
-MARKER = b"<!-- Managed by wam-claude-sync-cn-bot; edit CloudNationHQ/wam-support/CLAUDE.md instead. -->\n\n"
+MARKER = b"<!-- Managed by wam-claude-sync-cn-bot; edit CloudNationHQ/cn-storm-troopers/standards/wam/CLAUDE.md instead. -->\n\n"
+LEGACY_MARKER = b"<!-- Managed by wam-claude-sync-cn-bot; edit CloudNationHQ/wam-support/CLAUDE.md instead. -->\n\n"
 API = "https://api.github.com"
 
 
@@ -66,13 +68,19 @@ def repo_path(repo):
     return f"/repos/{OWNER}/{repo}"
 
 
-def file_at(repo, commit):
+def file_at(repo, commit, path=PATH):
     tree = root_tree(repo, commit)
-    entry = next((e for e in tree if e["path"] == PATH), None)
-    if entry is None:
-        return None, None
+    parts = path.split("/")
+    for index, part in enumerate(parts):
+        entry = next((e for e in tree if e["path"] == part), None)
+        if entry is None:
+            return None, None
+        if index < len(parts) - 1:
+            if entry["type"] != "tree":
+                raise SyncError(f"{part} in {path} is not a directory")
+            tree = get_tree(repo, entry["sha"])
     if entry["type"] != "blob" or entry["mode"] != "100644":
-        raise SyncError("CLAUDE.md is not a regular non-executable file")
+        raise SyncError(f"{path} is not a regular non-executable file")
     blob = api("GET", f"{repo_path(repo)}/git/blobs/{entry['sha']}")
     if blob.get("encoding") != "base64":
         raise SyncError("Unexpected Git blob encoding")
@@ -85,9 +93,13 @@ def file_at(repo, commit):
 
 def root_tree(repo, commit):
     root = api("GET", f"{repo_path(repo)}/git/commits/{commit}")["tree"]["sha"]
-    tree = api("GET", f"{repo_path(repo)}/git/trees/{root}")
+    return get_tree(repo, root)
+
+
+def get_tree(repo, sha):
+    tree = api("GET", f"{repo_path(repo)}/git/trees/{sha}")
     if tree.get("truncated"):
-        raise SyncError("Root tree is truncated; cannot safely inspect repository")
+        raise SyncError("Tree is truncated; cannot safely inspect repository")
     return tree["tree"]
 
 
@@ -123,26 +135,31 @@ def validate_owned_pr(repo, pr, base_branch):
 
 
 def is_allowed(repo):
-    return bool(re.fullmatch(r"terraform-azure-[a-zA-Z0-9._-]+", repo)) and repo != "terraform-azure-workflows"
+    return repo == "wam-internal" or bool(
+        re.fullmatch(r"terraform-(?:azure|azuread|databricks)-[a-zA-Z0-9._-]+", repo)
+    )
 
 
-def discover_modules():
+def discover_modules(include_all=False):
     repos = []
     for info in pages(f"/orgs/{OWNER}/repos?type=all"):
         repo = info["name"]
         if not is_allowed(repo) or info["archived"] or info["fork"]:
             continue
-        commit = default_commit(repo, info)
-        if any(entry["path"] == "main.tf" and entry["type"] == "blob" for entry in root_tree(repo, commit)):
+        if include_all:
             repos.append(repo)
+        elif repo.startswith("terraform-azure-") and repo != "terraform-azure-workflows":
+            commit = default_commit(repo, info)
+            if any(entry["path"] == "main.tf" and entry["type"] == "blob" for entry in root_tree(repo, commit)):
+                repos.append(repo)
     if not repos:
-        raise SyncError("No matching modules found; check the App's repository access")
+        raise SyncError("No matching repositories found; check the App's repository access")
     return sorted(repos)
 
 
 def sync(repo, desired, source, source_sha, dry_run):
     if not is_allowed(repo):
-        raise SyncError("Target is outside the approved terraform-azure module scope")
+        raise SyncError("Target is outside the approved WAM repository scope")
     info = api("GET", repo_path(repo))
     if info["archived"] or info["fork"]:
         raise SyncError("Target is archived or a fork")
@@ -150,7 +167,7 @@ def sync(repo, desired, source, source_sha, dry_run):
     base_file_sha, current = file_at(repo, base)
     if current == desired or current == source:
         return "Already in sync"
-    if current is not None and not current.startswith(MARKER):
+    if current is not None and not current.startswith((MARKER, LEGACY_MARKER)):
         raise SyncError("Existing CLAUDE.md is not managed by the sync App; manual review required")
 
     prs = open_prs(repo)
@@ -166,7 +183,7 @@ def sync(repo, desired, source, source_sha, dry_run):
         if pr["head"]["sha"] != head:
             raise SyncError("Sync branch changed while being inspected; retry")
         branch_file_sha, branch_content = file_at(repo, head)
-        if branch_content is None or not branch_content.startswith(MARKER):
+        if branch_content is None or not branch_content.startswith((MARKER, LEGACY_MARKER)):
             raise SyncError("Existing sync branch has an unmanaged CLAUDE.md")
         if branch_content == desired:
             return f"PR #{pr['number']} already up to date"
@@ -193,7 +210,7 @@ def sync(repo, desired, source, source_sha, dry_run):
             return f"Updated PR #{pr['number']}"
         body = (
             f"Syncs `{PATH}` from [{OWNER}/{SOURCE}@{source_sha[:7]}]"
-            f"(https://github.com/{OWNER}/{SOURCE}/blob/{source_sha}/{PATH}).\n\n"
+            f"(https://github.com/{OWNER}/{SOURCE}/blob/{source_sha}/{SOURCE_PATH}).\n\n"
             f"Make changes in `{SOURCE}` rather than editing this copy."
         )
         created = api("POST", f"{repo_path(repo)}/pulls", {
@@ -221,13 +238,13 @@ def main():
         raise SyncError("Specify at least one target repository")
     if len(set(repos)) != len(repos):
         raise SyncError("Target repositories must not contain duplicates")
-    if "@modules" in repos:
+    if "@modules" in repos or "@wam" in repos:
         if len(repos) != 1:
-            raise SyncError("@modules cannot be combined with explicit targets")
-        repos = discover_modules()
+            raise SyncError("@modules and @wam cannot be combined with other targets")
+        repos = discover_modules(include_all=repos[0] == "@wam")
     source_info = api("GET", repo_path(SOURCE))
     source_sha = default_commit(SOURCE, source_info)
-    _, source = file_at(SOURCE, source_sha)
+    _, source = file_at(SOURCE, source_sha, SOURCE_PATH)
     if source is None or not source:
         raise SyncError("Source CLAUDE.md is missing or empty")
     desired = MARKER + source
