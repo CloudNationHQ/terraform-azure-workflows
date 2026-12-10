@@ -171,6 +171,6 @@ jobs:
           path: caller
           fetch-depth: 0
       - working-directory: called/tests
-        run: go test -v -run TestReadmeValidation markdown_test.go
+        run: go test -v -run 'TestReadmeValidation|TestDatabricksReadmeResources' markdown_test.go
         env:
           README_PATH: ${{ github.workspace }}/caller/README.md
