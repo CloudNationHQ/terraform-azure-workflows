@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.20.0](https://github.com/CloudNationHQ/terraform-azure-workflows/compare/v1.19.0...v1.20.0) (2026-12-10)
+
+
+### Features
+
+* add exclude_properties input to schema validation ([#117](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/117)) ([348131a](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/348131a8eace8ac4ec9b0377e1bc2183d4f28924))
+* add global schema property exclusions ([#118](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/118)) ([447a55e](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/447a55ec0bd1c8fa920a031b2dc022240261013d))
+* add WAM instruction sync workflow ([#125](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/125)) ([471fcf0](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/471fcf071c4f09a28116b11a6c77fc440af68aae))
+* **add-issue-to-project:** add ttye MCP repos to include pattern ([#121](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/121)) ([e25faa0](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/e25faa0a87c19e4cb773ca4be56088983018ca38))
+* **add-issue-to-project:** add wam-support/wam-internal repos and switch to daily schedule ([#111](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/111)) ([36a646d](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/36a646dc5a88b23e7eed6dca7b0ff385fd83b936))
+* move syn schema exclusion to central config ([#120](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/120)) ([b967d24](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/b967d24122a0321665f1bf6cb8c79b6e57cef712))
+* run schema validation centrally for all modules ([#119](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/119)) ([10bab87](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/10bab8737d82022ae53ce01f8008e9f128ea2113))
+* sync WAM instructions from central standards ([#126](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/126)) ([933d6c5](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/933d6c52d9177c025e4851ae5cb77d32a8c3a384))
+* upgrade tflint and add WAM convention checks ([#122](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/122)) ([d905a44](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/d905a4476f2564e47c466a3c0de62e2095887b42))
+
+
+### Bug Fixes
+
+* bump az-cn-go-diffy to v1.6.1 ([#123](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/123)) ([25328e6](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/25328e669cdff2091ddf123a38879577b55da329))
+* exclude internal role assignment, secret and service principal findings for acr, kv and azuread-ds ([#124](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/124)) ([275ebb3](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/275ebb329a194993b7eaf049fde6f2df8855d6ce))
+* include wam-support in instruction sync ([#127](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/127)) ([7587d1b](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/7587d1bc8434f7948b1b12d23a5fa7fba175966d))
+* recognise azapi resources in README validation ([#116](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/116)) ([685d620](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/685d620f9973af1d1ed4e59a47cd2b55b63799bb))
+* recognize Databricks resources in README validation ([#129](https://github.com/CloudNationHQ/terraform-azure-workflows/issues/129)) ([a068602](https://github.com/CloudNationHQ/terraform-azure-workflows/commit/a06860210a11efe93b211d9a9509c1f2ab71e083))
+
 ## [1.19.0](https://github.com/CloudNationHQ/terraform-azure-workflows/compare/v1.18.1...v1.19.0) (2026-08-11)
 
 
