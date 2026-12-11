@@ -7,6 +7,31 @@ on:
         required: false
         type: string
         default: complete
+      runner:
+        description: >-
+          Where the Go test code comes from. "module" runs the module's own
+          tests/ folder through its Makefile. "central" runs the shared
+          validor runner from this repository, so the module needs no tests/
+          Go module.
+        required: false
+        type: string
+        default: module
+      mode:
+        description: >-
+          Central runner only. "single" deploys the example(s) named in
+          "test" (comma-separated). "parallel", "sequential" and "local" run
+          every example under examples/.
+        required: false
+        type: string
+        default: single
+      validor-ref:
+        description: >-
+          Central runner only. Git ref (tag or SHA) of this repository to
+          take the runner from. Empty means the default branch, matching how
+          linting.yml loads lint/. Set it to a release tag to pin.
+        required: false
+        type: string
+        default: ""
     secrets:
       ARM_CLIENT_ID:
         required: true
@@ -47,21 +72,63 @@ jobs:
       - name: terraform init
         run: terraform init
 
-      - name: setup go
+      - name: setup go (module runner)
+        if: inputs.runner == 'module'
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
         with:
           check-latest: true
 
-      - name: fetch go modules
+      - name: fetch go modules (module runner)
+        if: inputs.runner == 'module'
         working-directory: tests
         run: go mod download
 
-      - name: run tests
+      - name: run tests (module runner)
+        if: inputs.runner == 'module'
         env:
           TEST: ${{ inputs.test }}
         run: |
           if [ "$TEST" = "test_extended" ]; then
             make "$TEST"
           else
-            make test EXAMPLE="$TEST"
+            make test example="$TEST"
           fi
+
+      - name: checkout central runner
+        if: inputs.runner == 'central'
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          repository: cloudnationhq/terraform-azure-workflows
+          ref: ${{ inputs.validor-ref }}
+          path: .validor
+          sparse-checkout: runner
+          persist-credentials: false
+
+      - name: setup go (central runner)
+        if: inputs.runner == 'central'
+        uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: .validor/runner/go.mod
+          cache-dependency-path: .validor/runner/go.sum
+
+      - name: build central runner
+        if: inputs.runner == 'central'
+        working-directory: .validor/runner
+        run: go test -c -o "$RUNNER_TEMP/validor.test" .
+
+      - name: run tests (central runner)
+        if: inputs.runner == 'central'
+        env:
+          TEST: ${{ inputs.test }}
+          MODE: ${{ inputs.mode }}
+        # Runs from the module root so validor finds ./examples and reads the
+        # module name from this repository's git remote.
+        run: |
+          case "$MODE" in
+            single)     args=(-test.run '^TestApplyNoError$' -example="$TEST") ;;
+            parallel)   args=(-test.run '^TestApplyAllParallel$') ;;
+            sequential) args=(-test.run '^TestApplyAllSequential$') ;;
+            local)      args=(-test.run '^TestApplyAllLocal$') ;;
+            *) echo "::error::unknown mode '$MODE' (single|parallel|sequential|local)"; exit 1 ;;
+          esac
+          "$RUNNER_TEMP/validor.test" -test.v -test.timeout 60m -examples-path=examples "${args[@]}"
