@@ -63,5 +63,5 @@ jobs:
           if [ "$TEST" = "test_extended" ]; then
             make "$TEST"
           else
-            make test EXAMPLE="$TEST"
+            make test example="$TEST"
           fi
