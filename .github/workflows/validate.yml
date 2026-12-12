@@ -24,6 +24,15 @@ on:
         required: false
         type: string
         default: single
+      working-directory:
+        description: >-
+          Path of the module inside the repository, relative to its root.
+          Use it for repositories that hold several modules, for example
+          Modules/kv. The module folder needs examples/ (and tests/ for the
+          module runner).
+        required: false
+        type: string
+        default: "."
       validor-ref:
         description: >-
           Central runner only. Git ref (tag or SHA) of this repository to
@@ -70,6 +79,7 @@ jobs:
           terraform_wrapper: false
 
       - name: terraform init
+        working-directory: ${{ inputs.working-directory }}
         run: terraform init
 
       - name: setup go (module runner)
@@ -80,11 +90,12 @@ jobs:
 
       - name: fetch go modules (module runner)
         if: inputs.runner == 'module'
-        working-directory: tests
+        working-directory: ${{ inputs.working-directory }}/tests
         run: go mod download
 
       - name: run tests (module runner)
         if: inputs.runner == 'module'
+        working-directory: ${{ inputs.working-directory }}
         env:
           TEST: ${{ inputs.test }}
         run: |
@@ -118,11 +129,13 @@ jobs:
 
       - name: run tests (central runner)
         if: inputs.runner == 'central'
+        working-directory: ${{ inputs.working-directory }}
         env:
           TEST: ${{ inputs.test }}
           MODE: ${{ inputs.mode }}
-        # Runs from the module root so validor finds ./examples and reads the
-        # module name from this repository's git remote.
+        # Runs from the module folder so validor finds ./examples. The module
+        # name comes from the git remote, or from the folder name when the
+        # repository name is not terraform-<provider>-<name>.
         run: |
           case "$MODE" in
             single)     args=(-test.run '^TestApplyNoError$' -example="$TEST") ;;

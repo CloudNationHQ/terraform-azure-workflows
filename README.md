@@ -23,6 +23,8 @@ jobs:
     secrets: inherit
 ```
 
+For a repository that holds several modules, set `working-directory` to the module folder, for example `working-directory: Modules/kv`. It works with both runners.
+
 With one Go module here instead of one per module repository, a dependency update to validor, Terratest or their libraries is one pull request in this repository. `runner: module` (the default) keeps the current behaviour, so existing callers are unchanged.
 
 To run the same tests locally, build the runner once and run it from the module root:
