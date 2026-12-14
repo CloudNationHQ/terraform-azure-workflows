@@ -25,6 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     environment : development
     env:
+      # validor version for every module's tests. `make test` uses it instead of the
+      # Makefile default (VALIDOR_VERSION ?= ...), so this is the one place to bump it.
+      VALIDOR_VERSION: v1.21.0
       ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
       ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
