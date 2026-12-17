@@ -28,8 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     environment : development
     env:
-      # validor version for every module's tests. `make test` uses it instead of the
-      # Makefile default (VALIDOR_VERSION ?= ...), so this is the one place to bump it.
+      # validor version for every module's tests: the one place to bump it. `make test`
+      # uses it to build validor's runner; local runs use validor's latest release.
       VALIDOR_VERSION: v1.21.0
       ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
       ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
@@ -58,13 +58,6 @@ jobs:
         with:
           go-version: stable
           check-latest: true
-
-      # Modules with a tests/ Go module download its dependencies here. Modules
-      # without one build validor's runner in `make test` (see the module Makefile).
-      - name: fetch go modules
-        if: hashFiles('tests/go.mod') != ''
-        working-directory: tests
-        run: go mod download
 
       - name: run tests
         env:
