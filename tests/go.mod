@@ -6,7 +6,7 @@ require (
 	github.com/cloudnationhq/az-cn-go-diffy v1.6.1
 	github.com/cloudnationhq/az-cn-go-markparsr v1.4.1
 	github.com/hashicorp/hcl/v2 v2.25.0
-	github.com/zclconf/go-cty v1.20.0
+	github.com/zclconf/go-cty v1.20.1
 )
 
 require (
